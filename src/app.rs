@@ -419,7 +419,14 @@ impl AsciiStudio {
                     ui.selectable_value(&mut self.params.charset, index, *name);
                 }
             });
-        ui.add(egui::Slider::new(&mut self.params.cols, 20..=400).text("Ширина (символов)"));
+        ui.horizontal(|ui| {
+            ui.label("Ширина (символов):");
+            ui.add(
+                egui::DragValue::new(&mut self.params.cols)
+                    .range(20..=u32::MAX)
+                    .speed(1),
+            );
+        });
         ui.add(egui::Slider::new(&mut self.params.aspect, 0.2..=1.5).text("Пропорция строк"));
         ui.add(egui::Slider::new(&mut self.params.brightness, 0.2..=2.5).text("Яркость"));
         ui.add(egui::Slider::new(&mut self.params.contrast, 0.2..=2.5).text("Контраст"));
