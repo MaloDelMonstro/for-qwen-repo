@@ -40,7 +40,25 @@ pub struct AsciiStudio {
 impl AsciiStudio {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         let mut style = (*cc.egui_ctx.style()).clone();
-        style.spacing.item_spacing = egui::vec2(8.0, 7.0);
+        style.spacing.item_spacing = egui::vec2(8.0, 8.0);
+        style.spacing.button_padding = egui::vec2(10.0, 5.0);
+        style.spacing.indent = 14.0;
+        style.visuals.dark_mode = true;
+        style.visuals.panel_fill = Color32::from_rgb(18, 21, 30);
+        style.visuals.window_fill = Color32::from_rgb(24, 28, 40);
+        style.visuals.extreme_bg_color = Color32::from_rgb(12, 14, 21);
+        style.visuals.faint_bg_color = Color32::from_rgb(29, 34, 48);
+        style.visuals.selection.bg_fill = Color32::from_rgb(49, 112, 180);
+        style.visuals.selection.stroke =
+            egui::Stroke::new(1.0_f32, Color32::from_rgb(91, 166, 238));
+        style.visuals.widgets.noninteractive.weak_bg_fill = Color32::from_rgb(24, 28, 40);
+        style.visuals.widgets.noninteractive.bg_fill = Color32::from_rgb(24, 28, 40);
+        style.visuals.widgets.inactive.weak_bg_fill = Color32::from_rgb(38, 44, 61);
+        style.visuals.widgets.inactive.bg_fill = Color32::from_rgb(38, 44, 61);
+        style.visuals.widgets.hovered.weak_bg_fill = Color32::from_rgb(49, 58, 78);
+        style.visuals.widgets.hovered.bg_fill = Color32::from_rgb(49, 58, 78);
+        style.visuals.widgets.active.weak_bg_fill = Color32::from_rgb(58, 70, 94);
+        style.visuals.widgets.active.bg_fill = Color32::from_rgb(58, 70, 94);
         cc.egui_ctx.set_style(style);
         Self {
             params: Params::default(),
@@ -276,10 +294,13 @@ impl AsciiStudio {
 
     fn preview(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         ui.horizontal(|ui| {
-            ui.heading("Предпросмотр");
+            ui.add(
+                egui::Label::new(RichText::new("Предпросмотр").size(16.0).strong())
+                    .selectable(false),
+            );
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui
-                    .button("100%")
+                    .button(RichText::new("100%").color(Color32::from_rgb(190, 205, 225)))
                     .on_hover_text("Сбросить масштаб")
                     .clicked()
                 {
@@ -291,9 +312,14 @@ impl AsciiStudio {
                 if ui.button("－").clicked() {
                     self.zoom = (self.zoom / 1.25).max(0.01);
                 }
-                ui.label(format!("{:.0}%", self.zoom * 100.0));
+                ui.label(
+                    RichText::new(format!("{:.0}%", self.zoom * 100.0))
+                        .monospace()
+                        .color(Color32::from_rgb(155, 170, 195)),
+                );
             });
         });
+        ui.add_space(2.0);
         let canvas_height = (ui.available_height() - 42.0).max(120.0);
         let viewport = ui.available_rect_before_wrap();
         let pointer = ui.input(|input| input.pointer.hover_pos());
@@ -578,32 +604,59 @@ impl eframe::App for AsciiStudio {
             ctx.request_repaint_after(Duration::from_millis(12));
         }
         egui::TopBottomPanel::top("menu").show(ctx, |ui| {
-            egui::menu::bar(ui, |ui| {
-                ui.menu_button("Файл", |ui| {
-                    if ui.button("Открыть…").clicked() {
-                        self.open_file();
-                        ui.close_menu();
-                    }
-                    if ui.button("Выход").clicked() {
-                        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-                    }
+            egui::Frame::new()
+                .fill(Color32::from_rgb(24, 28, 40))
+                .inner_margin(egui::Margin::symmetric(8, 3))
+                .show(ui, |ui| {
+                    egui::menu::bar(ui, |ui| {
+                        ui.menu_button("Файл", |ui| {
+                            if ui.button("Открыть…").clicked() {
+                                self.open_file();
+                                ui.close_menu();
+                            }
+                            if ui.button("Выход").clicked() {
+                                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                            }
+                        });
+                        ui.menu_button("Справка", |ui| {
+                            ui.label(RichText::new("ASCII Studio 2.0").strong());
+                            ui.label("Конвертер изображений и видео в ASCII-арт.");
+                            ui.label("Масштабирование колесом мыши без верхнего предела.");
+                        });
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.label(
+                                RichText::new("ASCII Studio")
+                                    .size(13.0)
+                                    .color(Color32::from_rgb(155, 170, 195)),
+                            );
+                        });
+                    });
                 });
-                ui.menu_button("Справка", |ui| {
-                    ui.label(RichText::new("ASCII Studio 2.0").strong());
-                    ui.label("Конвертер изображений и видео в ASCII-арт.");
-                    ui.label("Масштабирование колесом мыши без верхнего предела.");
-                });
-            });
         });
         egui::TopBottomPanel::bottom("status").show(ctx, |ui| {
-            ui.label(&self.status);
+            egui::Frame::new()
+                .fill(Color32::from_rgb(24, 28, 40))
+                .inner_margin(egui::Margin::symmetric(10, 5))
+                .show(ui, |ui| {
+                    ui.label(
+                        RichText::new(&self.status)
+                            .size(12.0)
+                            .color(Color32::from_rgb(180, 190, 205)),
+                    );
+                });
         });
-        egui::CentralPanel::default().show(ctx, |ui| {
-            let first_width = ui.available_width() * 0.55;
-            ui.columns(2, |columns| {
-                columns[0].set_min_width(first_width);
-                self.preview(&mut columns[0], ctx);
-                columns[1].horizontal(|ui| {
+        egui::SidePanel::right("settings")
+            .resizable(false)
+            .exact_width(390.0)
+            .frame(
+                egui::Frame::new()
+                    .fill(Color32::from_rgb(21, 24, 34))
+                    .inner_margin(egui::Margin::symmetric(12, 10))
+                    .stroke(egui::Stroke::new(1.0_f32, Color32::from_rgb(38, 44, 58))),
+            )
+            .show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 2.0;
                     for (index, label) in ["Конвертация", "Текст", "Сохранение"].iter().enumerate()
                     {
                         if ui
@@ -614,12 +667,22 @@ impl eframe::App for AsciiStudio {
                         }
                     }
                 });
-                egui::ScrollArea::vertical().show(&mut columns[1], |ui| match self.active_tab {
-                    0 => self.conversion_tab(ui),
-                    1 => self.text_tab(ui),
-                    _ => self.export_tab(ui),
-                });
+                ui.add_space(4.0);
+                egui::ScrollArea::vertical()
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| match self.active_tab {
+                        0 => self.conversion_tab(ui),
+                        1 => self.text_tab(ui),
+                        _ => self.export_tab(ui),
+                    });
             });
+        egui::CentralPanel::default().show(ctx, |ui| {
+            egui::Frame::new()
+                .fill(Color32::from_rgb(18, 21, 30))
+                .inner_margin(egui::Margin::same(10))
+                .show(ui, |ui| {
+                    self.preview(ui, ctx);
+                });
         });
         if self.task.is_some() {
             egui::Window::new("Выполняется операция")
