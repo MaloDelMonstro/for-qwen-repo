@@ -35,6 +35,8 @@ jobs:
         run: |
           set -e
           curl -fsSL https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz \
+            -o /tmp/ffmpeg.tar.xz || \
+            curl -fsSL https://github.com/BtbN/FFmpeg-Builds/releases/latest/download/ffmpeg-master-latest-linux64-gpl.tar.xz \
             -o /tmp/ffmpeg.tar.xz
           mkdir -p /tmp/ffmpeg
           tar -xf /tmp/ffmpeg.tar.xz -C /tmp/ffmpeg --strip-components=1
@@ -46,8 +48,10 @@ jobs:
           mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/applications" \
                    "$APPDIR/usr/share/icons/hicolor/256x256/apps" \
                    "$APPDIR/usr/share/fonts/truetype/dejavu"
+          FFMPEG_BIN="$(find /tmp/ffmpeg -maxdepth 3 -type f -name ffmpeg -print -quit)"
+          test -n "$FFMPEG_BIN"
           cp target/release/ascii-studio "$APPDIR/usr/bin/ascii-studio"
-          cp /tmp/ffmpeg/ffmpeg "$APPDIR/usr/bin/ffmpeg"
+          cp "$FFMPEG_BIN" "$APPDIR/usr/bin/ffmpeg"
           cp /usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf \
              "$APPDIR/usr/share/fonts/truetype/dejavu/"
           cat > "$APPDIR/ascii-studio.desktop" <<'DESKTOP'
@@ -59,7 +63,7 @@ jobs:
           Exec=ascii-studio %f
           Icon=ascii-studio
           Terminal=false
-          Categories=Graphics;AudioVideo;
+          Categories=Graphics;
           MimeType=image/png;image/jpeg;image/bmp;video/mp4;video/x-matroska;
           DESKTOP
           cp "$APPDIR/ascii-studio.desktop" "$APPDIR/usr/share/applications/"
@@ -72,6 +76,10 @@ jobs:
           exec "$HERE/usr/bin/ascii-studio" "$@"
           APPRUN
           chmod +x "$APPDIR/AppRun"
+          "$APPDIR/usr/bin/ffmpeg" -y -v error -f lavfi \
+            -i 'color=c=0x14141c:s=256x256' -frames:v 1 "$APPDIR/ascii-studio.png"
+          cp "$APPDIR/ascii-studio.png" \
+             "$APPDIR/usr/share/icons/hicolor/256x256/apps/ascii-studio.png"
           cat > "$APPDIR/usr/share/icons/hicolor/256x256/apps/ascii-studio.svg" <<'SVG'
           <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256">
             <rect x="16" y="16" width="224" height="224" rx="24" fill="#14141c" stroke="#78dca0" stroke-width="8"/>
@@ -83,6 +91,8 @@ jobs:
         run: |
           curl -fsSL -o /tmp/appimagetool.AppImage \
             https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          curl -fsSL -o /tmp/runtime-x86_64 \
+            https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64
           chmod +x /tmp/appimagetool.AppImage
 
       - name: Build AppImage
@@ -90,7 +100,8 @@ jobs:
           ARCH: x86_64
         run: |
           /tmp/appimagetool.AppImage --appimage-extract >/dev/null
-          ./squashfs-root/AppRun AppDir "ASCII-Studio-${ARCH}.AppImage"
+          ./squashfs-root/AppRun --runtime-file /tmp/runtime-x86_64 \
+            AppDir "ASCII-Studio-${ARCH}.AppImage"
 
       - uses: actions/upload-artifact@v4
         with:

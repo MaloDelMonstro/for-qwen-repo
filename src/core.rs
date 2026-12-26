@@ -76,10 +76,10 @@ pub struct AsciiFrame {
 
 pub fn convert(image: &DynamicImage, params: &Params) -> AsciiFrame {
     let (width, height) = (image.width().max(1), image.height().max(1));
-    let cols = params.cols.clamp(8, 800);
-    let rows = ((cols as f32 * height as f32 / width as f32 / params.aspect.max(0.1)).round()
-        as u32)
-        .clamp(4, 2000);
+    let cols = params.cols.max(8);
+    let rows = (cols as f64 * height as f64 / width as f64 / params.aspect.max(0.1) as f64)
+        .round()
+        .max(4.0) as u32;
     let small = image
         .resize_exact(cols, rows, FilterType::Triangle)
         .to_rgb8();
@@ -196,10 +196,17 @@ pub fn render(
     let (width, height) = if frame.rows.is_empty() {
         (960, 540)
     } else {
-        (
-            (columns as u32 * char_width + 8).clamp(1, 20000),
-            (frame.rows.len() as u32 * line_height + 8).clamp(1, 20000),
-        )
+        let width = (columns as u64)
+            .checked_mul(char_width as u64)
+            .and_then(|value| value.checked_add(8))
+            .and_then(|value| u32::try_from(value).ok())
+            .context("Ширина итогового изображения превышает форматный предел")?;
+        let height = (frame.rows.len() as u64)
+            .checked_mul(line_height as u64)
+            .and_then(|value| value.checked_add(8))
+            .and_then(|value| u32::try_from(value).ok())
+            .context("Высота итогового изображения превышает форматный предел")?;
+        (width, height)
     };
     let mut image = RgbImage::from_pixel(width, height, Rgb(params.background));
     let scale = PxScale::from(pixel_size.max(1) as f32);
@@ -524,6 +531,26 @@ mod tests {
         let image = render(&frame, &Params::default(), &[], 12).unwrap();
         assert!(image.width() > 0);
         assert!(image.height() > 0);
+    }
+
+    #[test]
+    fn conversion_and_rendering_support_widths_above_previous_limits() {
+        let source = DynamicImage::ImageRgb8(RgbImage::from_pixel(1, 1, Rgb([128, 128, 128])));
+        let frame = convert(
+            &source,
+            &Params {
+                cols: 1200,
+                ..Params::default()
+            },
+        );
+        assert_eq!(frame.rows[0].len(), 1200);
+
+        let wide = AsciiFrame {
+            rows: vec!["x".repeat(3500)],
+            colors: None,
+        };
+        let image = render(&wide, &Params::default(), &[], 14).unwrap();
+        assert!(image.width() > 20_000);
     }
 
     #[test]
