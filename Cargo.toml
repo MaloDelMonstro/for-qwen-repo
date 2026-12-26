@@ -1,0 +1,19 @@
+[package]
+name = "ascii-studio"
+version = "2.0.0"
+edition = "2021"
+description = "Image and video to ASCII art converter"
+license = "MIT"
+
+[[bin]]
+name = "ascii-studio"
+path = "src/main.rs"
+
+[dependencies]
+ab_glyph = "0.2"
+anyhow = "1"
+eframe = { version = "0.31", default-features = false, features = ["default_fonts", "glow", "x11"] }
+image = { version = "0.25", default-features = false, features = ["bmp", "gif", "jpeg", "png", "tiff", "webp"] }
+imageproc = "0.25"
+rfd = "0.15"
+tempfile = "3"
