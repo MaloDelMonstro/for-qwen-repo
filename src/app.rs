@@ -9,7 +9,7 @@ use std::{
 };
 
 enum TaskResult {
-    VideoLoaded(PathBuf, Vec<AsciiFrame>),
+    VideoLoaded(PathBuf, core::DecodedVideo),
     Exported(String),
     Failed(String),
 }
@@ -19,6 +19,7 @@ pub struct AsciiStudio {
     layers: Vec<TextLayer>,
     selected_layer: usize,
     source: Option<PathBuf>,
+    source_size: Option<(u32, u32)>,
     is_video: bool,
     frames: Vec<AsciiFrame>,
     current_frame: usize,
@@ -65,6 +66,7 @@ impl AsciiStudio {
             layers: Vec::new(),
             selected_layer: 0,
             source: None,
+            source_size: None,
             is_video: false,
             frames: Vec::new(),
             current_frame: 0,
@@ -92,6 +94,7 @@ impl AsciiStudio {
     fn load_image(&mut self, path: PathBuf) -> Result<()> {
         let image =
             image::open(&path).with_context(|| format!("Не удалось открыть {}", path.display()))?;
+        self.source_size = Some((image.width(), image.height()));
         self.frames = vec![core::convert(&image, &self.params)];
         self.source = Some(path);
         self.is_video = false;
@@ -168,7 +171,7 @@ impl AsciiStudio {
         }
         self.dirty = false;
         if let Some(frame) = self.selected_frame() {
-            match core::render(frame, &self.params, &self.layers, 14) {
+            match core::render_at_size(frame, &self.params, &self.layers, 14, self.source_size) {
                 Ok(image) => {
                     let size = [image.width() as usize, image.height() as usize];
                     let pixels = image.as_raw();
@@ -223,7 +226,7 @@ impl AsciiStudio {
         } else if matches!(extension, "txt" | "html") {
             core::save_text(&path, &frame, &params, extension == "html")
         } else {
-            core::render(&frame, &params, &layers, 24)
+            core::render_at_size(&frame, &params, &layers, 24, self.source_size)
                 .and_then(|image| core::save_image(&path, &image))
         };
         self.status = result
@@ -253,11 +256,13 @@ impl AsciiStudio {
         };
         let params = self.params.clone();
         let layers = self.layers.clone();
-        let fps = self.fps.round() as u32;
+        let fps = self.fps;
+        let source_size = self.source_size;
         let crf = self.export_crf;
         let (tx, rx) = mpsc::channel();
         thread::spawn(move || {
-            let result = core::export_video(&path, &frames, &params, &layers, fps, 14, crf);
+            let result =
+                core::export_video(&path, &frames, &params, &layers, fps, 14, crf, source_size);
             let message = result
                 .map(|_| TaskResult::Exported(format!("Сохранено: {}", path.display())))
                 .unwrap_or_else(|error| TaskResult::Failed(error.to_string()));
@@ -272,12 +277,14 @@ impl AsciiStudio {
         if let Some(result) = result {
             self.task = None;
             match result {
-                TaskResult::VideoLoaded(path, frames) => {
-                    if frames.is_empty() {
+                TaskResult::VideoLoaded(path, video) => {
+                    if video.frames.is_empty() {
                         self.status = "В видео не найдено кадров".into();
                     } else {
                         self.source = Some(path);
-                        self.frames = frames;
+                        self.source_size = Some(video.size);
+                        self.fps = video.fps;
+                        self.frames = video.frames;
                         self.current_frame = 0;
                         self.dirty = true;
                         self.status = format!("Видео загружено: {} кадров", self.frames.len());
@@ -412,6 +419,7 @@ impl AsciiStudio {
             }
             if ui.button("Пустой холст").clicked() {
                 self.source = None;
+                self.source_size = None;
                 self.is_video = false;
                 self.frames = vec![AsciiFrame {
                     rows: Vec::new(),
@@ -572,7 +580,7 @@ impl AsciiStudio {
         }
         ui.separator();
         ui.heading("Экспорт видео / анимации");
-        ui.add(egui::Slider::new(&mut self.fps, 1.0..=60.0).text("Кадров в секунду"));
+        ui.add(egui::Slider::new(&mut self.fps, 1.0..=240.0).text("Кадров в секунду"));
         ui.add(egui::Slider::new(&mut self.export_crf, 14..=34).text("Качество видео (CRF)"));
         ui.add(egui::Slider::new(&mut self.max_frames, 1..=2000).text("Макс. кадров"));
         if ui.button("Сохранить видео / GIF…").clicked() {

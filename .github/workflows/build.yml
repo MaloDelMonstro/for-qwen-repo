@@ -49,9 +49,11 @@ jobs:
                    "$APPDIR/usr/share/icons/hicolor/256x256/apps" \
                    "$APPDIR/usr/share/fonts/truetype/dejavu"
           FFMPEG_BIN="$(find /tmp/ffmpeg -maxdepth 3 -type f -name ffmpeg -print -quit)"
-          test -n "$FFMPEG_BIN"
+          FFPROBE_BIN="$(find /tmp/ffmpeg -maxdepth 3 -type f -name ffprobe -print -quit)"
+          test -n "$FFMPEG_BIN" && test -n "$FFPROBE_BIN"
           cp target/release/ascii-studio "$APPDIR/usr/bin/ascii-studio"
           cp "$FFMPEG_BIN" "$APPDIR/usr/bin/ffmpeg"
+          cp "$FFPROBE_BIN" "$APPDIR/usr/bin/ffprobe"
           cp /usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf \
              "$APPDIR/usr/share/fonts/truetype/dejavu/"
           cat > "$APPDIR/ascii-studio.desktop" <<'DESKTOP'
